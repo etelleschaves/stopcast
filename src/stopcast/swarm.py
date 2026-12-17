@@ -97,7 +97,7 @@ def detect_worktree_collisions(repo_path: str | Path) -> list[FileCollision]:
     owners: dict[str, list[str]] = defaultdict(list)
     for wt in worktrees:
         st_res = subprocess.run(
-            ["git", "-C", str(wt), "status", "--porcelain"],
+            ["git", "-C", str(wt), "status", "--porcelain", "-uall"],
             capture_output=True,
             text=True,
             check=False,
