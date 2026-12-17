@@ -17,7 +17,7 @@ LogFormat = Literal["antigravity", "claude-code", "openhands", "unknown"]
 def detect_format(path: str | Path) -> LogFormat:
     """Inspect the first few records of a JSON / JSONL transcript to identify its harness."""
     p = Path(path)
-    if not p.exists():
+    if not p.is_file():
         return "unknown"
 
     with p.open("r", encoding="utf-8", errors="replace") as f:

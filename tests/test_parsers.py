@@ -199,3 +199,7 @@ def test_claude_code_jsonl_parser_and_autodetect(tmp_path: Path) -> None:
     assert traj.n_steps == 1
     assert traj.steps[0].action_kind == "test"
     assert traj.steps[0].test_outcome == "pass"
+
+
+def test_detect_format_ignores_directories(tmp_path: Path) -> None:
+    assert detect_format(tmp_path) == "unknown"
