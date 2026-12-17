@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="360" viewBox="0 0 820 360" style="font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif; background:#ffffff;">
+<text x="24" y="28" font-size="16" font-weight="700" fill="#0f172a">Cross-Harness Distribution Shift: OpenHands (Qwen3) -> SWE-agent (Claude / GPT-4o)</text>
+<text x="24" y="46" font-size="11.5" fill="#475569">SWE-smith target corpus | target false-abort rate alpha = 5% (vertical dashed line)</text>
+<line x1="270.0" y1="58" x2="270.0" y2="308" stroke="#e2e8f0" stroke-width="1"/>
+<text x="270.0" y="326" text-anchor="middle" font-size="11" fill="#475569">0%</text>
+<line x1="397.5" y1="58" x2="397.5" y2="308" stroke="#e2e8f0" stroke-width="1"/>
+<text x="397.5" y="326" text-anchor="middle" font-size="11" fill="#475569">17%</text>
+<line x1="525.0" y1="58" x2="525.0" y2="308" stroke="#e2e8f0" stroke-width="1"/>
+<text x="525.0" y="326" text-anchor="middle" font-size="11" fill="#475569">34%</text>
+<line x1="652.5" y1="58" x2="652.5" y2="308" stroke="#e2e8f0" stroke-width="1"/>
+<text x="652.5" y="326" text-anchor="middle" font-size="11" fill="#475569">51%</text>
+<line x1="780.0" y1="58" x2="780.0" y2="308" stroke="#e2e8f0" stroke-width="1"/>
+<text x="780.0" y="326" text-anchor="middle" font-size="11" fill="#475569">69%</text>
+<line x1="307.2" y1="58" x2="307.2" y2="308" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="5,4"/>
+<text x="258" y="86.0" text-anchor="end" font-size="11.5" font-weight="600" fill="#0f172a">OOD Heuristic Loop-Killer</text>
+<rect x="270" y="68.0" width="443.5" height="14" rx="2" fill="#dc2626"/>
+<text x="719.5" y="79.0" font-size="10.5" fill="#dc2626">FAR 59.60%</text>
+<rect x="270" y="86.0" width="257.2" height="14" rx="2" fill="#2563eb"/>
+<text x="533.2" y="97.0" font-size="10.5" fill="#2563eb">Saved 34.6% fail tok</text>
+<text x="258" y="148.5" text-anchor="end" font-size="11.5" font-weight="600" fill="#0f172a">Zero-Shot Transfer (Zero-Shot)</text>
+<rect x="270" y="130.5" width="4.1" height="14" rx="2" fill="#0f766e"/>
+<text x="280.1" y="141.5" font-size="10.5" fill="#0f766e">FAR 0.56%</text>
+<rect x="270" y="148.5" width="5.1" height="14" rx="2" fill="#2563eb"/>
+<text x="281.1" y="159.5" font-size="10.5" fill="#2563eb">Saved 0.7% fail tok</text>
+<text x="258" y="211.0" text-anchor="end" font-size="11.5" font-weight="600" fill="#0f172a">Few-Shot Recal (n=1114)</text>
+<rect x="270" y="193.0" width="20.8" height="14" rx="2" fill="#0f766e"/>
+<text x="296.8" y="204.0" font-size="10.5" fill="#0f766e">FAR 2.79%</text>
+<rect x="270" y="211.0" width="28.6" height="14" rx="2" fill="#2563eb"/>
+<text x="304.6" y="222.0" font-size="10.5" fill="#2563eb">Saved 3.8% fail tok</text>
+<text x="258" y="273.5" text-anchor="end" font-size="11.5" font-weight="600" fill="#0f172a">Online ACI Recalibration (Online ACI)</text>
+<rect x="270" y="255.5" width="29.5" height="14" rx="2" fill="#0f766e"/>
+<text x="305.5" y="266.5" font-size="10.5" fill="#0f766e">FAR 3.96%</text>
+<rect x="270" y="273.5" width="35.0" height="14" rx="2" fill="#2563eb"/>
+<text x="311.0" y="284.5" font-size="10.5" fill="#2563eb">Saved 4.7% fail tok</text>
+</svg>

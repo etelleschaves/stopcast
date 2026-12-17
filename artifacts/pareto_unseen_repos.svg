@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="430" viewBox="0 0 820 430" style="font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif; background:#ffffff;">
+<text x="78" y="28" font-size="16" font-weight="700" fill="#0f172a">Unseen-Repo Early Stopping Frontier (SWE-rebench OpenHands)</text>
+<text x="78" y="46" font-size="11.5" fill="#475569">Lower false-abort rate (left) and higher failed-run tokens saved (up) is better</text>
+<line x1="78" y1="368.0" x2="560" y2="368.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="372.0" text-anchor="end" font-size="11" fill="#475569">0%</text>
+<line x1="78.0" y1="56" x2="78.0" y2="368" stroke="#f1f5f9" stroke-width="1"/>
+<text x="78.0" y="386" text-anchor="middle" font-size="11" fill="#475569">0%</text>
+<line x1="78" y1="290.0" x2="560" y2="290.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="294.0" text-anchor="end" font-size="11" fill="#475569">12%</text>
+<line x1="198.5" y1="56" x2="198.5" y2="368" stroke="#f1f5f9" stroke-width="1"/>
+<text x="198.5" y="386" text-anchor="middle" font-size="11" fill="#475569">10%</text>
+<line x1="78" y1="212.0" x2="560" y2="212.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="216.0" text-anchor="end" font-size="11" fill="#475569">25%</text>
+<line x1="319.0" y1="56" x2="319.0" y2="368" stroke="#f1f5f9" stroke-width="1"/>
+<text x="319.0" y="386" text-anchor="middle" font-size="11" fill="#475569">20%</text>
+<line x1="78" y1="134.0" x2="560" y2="134.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="138.0" text-anchor="end" font-size="11" fill="#475569">38%</text>
+<line x1="439.5" y1="56" x2="439.5" y2="368" stroke="#f1f5f9" stroke-width="1"/>
+<text x="439.5" y="386" text-anchor="middle" font-size="11" fill="#475569">30%</text>
+<line x1="78" y1="56.0" x2="560" y2="56.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="60.0" text-anchor="end" font-size="11" fill="#475569">50%</text>
+<line x1="560.0" y1="56" x2="560.0" y2="368" stroke="#f1f5f9" stroke-width="1"/>
+<text x="560.0" y="386" text-anchor="middle" font-size="11" fill="#475569">40%</text>
+<line x1="137.7" y1="56" x2="137.7" y2="368" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="5,4"/>
+<text x="142.7" y="70" font-size="10.5" font-weight="600" fill="#0f766e">target alpha = 5%</text>
+<line x1="78" y1="368" x2="560" y2="368" stroke="#334155" stroke-width="1.5"/>
+<line x1="78" y1="56" x2="78" y2="368" stroke="#334155" stroke-width="1.5"/>
+<text x="319.0" y="416" text-anchor="middle" font-size="12" font-weight="600" fill="#0f172a">Empirical False-Abort Rate on Solvable Runs (%)</text>
+<text x="20" y="212.0" text-anchor="middle" font-size="12" font-weight="600" fill="#0f172a" transform="rotate(-90 20 212.0)">Failed-Run Est. Tokens Saved (%)</text>
+<polyline fill="none" stroke="#0f766e" stroke-width="2" points="101.0,346.0 145.2,317.3 213.6,275.3"/>
+<circle cx="139.9" cy="359.6" r="5" fill="#64748b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="578" cy="62" r="4.5" fill="#64748b"/>
+<text x="589" y="66" font-size="10.5" font-weight="600" fill="#0f172a">Fixed Step Cap (T=93, cal p95)</text>
+<text x="589" y="79" font-size="10" fill="#64748b">FAR 5.19% | Saved 1.3% fail tok</text>
+<circle cx="204.9" cy="333.5" r="5" fill="#64748b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="578" cy="96" r="4.5" fill="#64748b"/>
+<text x="589" y="100" font-size="10.5" font-weight="600" fill="#0f172a">Fixed Step Cap (T=81, cal p90)</text>
+<text x="589" y="113" font-size="10" fill="#64748b">FAR 10.63% | Saved 5.5% fail tok</text>
+<circle cx="497.1" cy="175.4" r="5" fill="#d97706" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="578" cy="130" r="4.5" fill="#d97706"/>
+<text x="589" y="134" font-size="10.5" font-weight="600" fill="#0f172a">Heuristic Loop-Killer</text>
+<text x="589" y="147" font-size="10" fill="#64748b">FAR 35.12% | Saved 30.9% fail tok</text>
+<circle cx="265.8" cy="243.0" r="5" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="578" cy="164" r="4.5" fill="#dc2626"/>
+<text x="589" y="168" font-size="10.5" font-weight="600" fill="#0f172a">Naive Per-Step (a=0.05)</text>
+<text x="589" y="181" font-size="10" fill="#64748b">FAR 15.73% | Saved 20.0% fail tok</text>
+<circle cx="150.3" cy="323.4" r="5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="578" cy="198" r="4.5" fill="#2563eb"/>
+<text x="589" y="202" font-size="10.5" font-weight="600" fill="#0f172a">Stopcast LogReg (alpha=0.05)</text>
+<text x="589" y="215" font-size="10" fill="#64748b">FAR 6.06% | Saved 7.1% fail tok</text>
+<circle cx="101.0" cy="346.0" r="6" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="578" cy="232" r="4.5" fill="#0f766e"/>
+<text x="589" y="236" font-size="10.5" font-weight="600" fill="#0f172a">Stopcast LGBM (alpha=0.02)</text>
+<text x="589" y="249" font-size="10" fill="#64748b">FAR 1.93% | Saved 3.5% fail tok</text>
+<circle cx="145.2" cy="317.3" r="6" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="578" cy="266" r="4.5" fill="#0f766e"/>
+<text x="589" y="270" font-size="10.5" font-weight="600" fill="#0f172a">Stopcast LGBM (alpha=0.05)</text>
+<text x="589" y="283" font-size="10" fill="#64748b">FAR 5.63% | Saved 8.1% fail tok</text>
+<circle cx="213.6" cy="275.3" r="6" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="578" cy="300" r="4.5" fill="#0f766e"/>
+<text x="589" y="304" font-size="10.5" font-weight="600" fill="#0f172a">Stopcast LGBM (alpha=0.10)</text>
+<text x="589" y="317" font-size="10" fill="#64748b">FAR 11.37% | Saved 14.8% fail tok</text>
+</svg>
