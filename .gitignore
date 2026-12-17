@@ -11,7 +11,7 @@ build/
 .ruff_cache/
 
 # Local datasets & trained model caches (reproducible from Hugging Face)
-data/
+/data/
 *.parquet
 *.pkl
 *.joblib

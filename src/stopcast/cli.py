@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from importlib import resources
 from pathlib import Path
 
 import typer
@@ -43,6 +44,12 @@ def _load_optional_bundle(bundle_path: Path | None) -> TwoSidedStopcastBundle | 
     ):
         if candidate.exists():
             return TwoSidedStopcastBundle.load(candidate)
+    try:
+        pkg_file = resources.files("stopcast.data").joinpath("default_conformal.json")
+        if pkg_file.is_file():
+            return TwoSidedStopcastBundle.load(Path(str(pkg_file)))
+    except Exception:
+        pass
     return None
 
 
