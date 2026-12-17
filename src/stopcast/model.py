@@ -250,8 +250,67 @@ class TwoSidedStopcastBundle:
             return np.empty((0,), dtype=np.float64)
         return np.asarray(self.ready_model.predict_proba(X)[:, 1], dtype=np.float64)
 
+    def save_json(self, out_path: str | Path) -> Path:
+        """Save a JSON-backed bundle (works for recalibrated default JSON bundles)."""
+        if not isinstance(self.fail_model, _JsonLinearModel) or not isinstance(
+            self.ready_model, _JsonLinearModel
+        ):
+            raise TypeError("save_json is only supported for zero-pickle JSON linear bundles")
+
+        def _pack_lin(m: _JsonLinearModel) -> dict[str, Any]:
+            return {
+                "mean": [round(float(x), 8) for x in m.mean],
+                "scale": [round(float(x), 8) for x in m.scale],
+                "coef": [round(float(x), 8) for x in m.coef],
+                "intercept": round(float(m.intercept), 8),
+            }
+
+        def _compact(arr: np.ndarray, k: int = 256) -> list[float]:
+            finite = np.sort(arr[np.isfinite(arr)])
+            if len(finite) == 0:
+                return []
+            if len(finite) <= k:
+                return [round(float(v), 6) for v in finite]
+            idx = np.linspace(0, len(finite) - 1, k).round().astype(int)
+            return [round(float(finite[i]), 6) for i in idx]
+
+        payload = {
+            "format": "stopcast-json-conformal-v1",
+            "model_kind": self.model_kind,
+            "feature_names": list(self.feature_names),
+            "fail_model": _pack_lin(self.fail_model),
+            "ready_model": _pack_lin(self.ready_model),
+            "abort_calibrator": {
+                "alpha": self.abort_calibrator.alpha,
+                "min_step": self.abort_calibrator.min_step,
+                "ema_beta": self.abort_calibrator.ema_beta,
+                "early_damping": self.abort_calibrator.early_damping,
+                "threshold": self.abort_calibrator.threshold,
+                "safe_prefix_threshold": self.abort_calibrator.safe_prefix_threshold,
+                "n_cal_resolved": self.abort_calibrator.n_cal_resolved,
+                "cal_max_scores_sample": _compact(self.abort_calibrator.cal_max_scores),
+            },
+            "positive_calibrator": {
+                "alpha": self.positive_calibrator.alpha,
+                "min_step": self.positive_calibrator.min_step,
+                "ema_beta": self.positive_calibrator.ema_beta,
+                "threshold": self.positive_calibrator.threshold,
+                "n_cal": self.positive_calibrator.n_cal,
+                "cal_unready_max_scores_sample": _compact(
+                    self.positive_calibrator.cal_unready_max_scores
+                ),
+            },
+            "metadata": dict(self.metadata),
+        }
+        p = Path(out_path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        return p
+
     def save(self, path: str | Path) -> Path:
         p = Path(path)
+        if p.suffix.lower() == ".json":
+            return self.save_json(p)
         p.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(self, p, compress=3)
         return p

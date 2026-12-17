@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "stopcast"
-version = "0.1.0"
+version = "0.2.0"
 description = "Two-sided selection-safe conformal stopping, rollback attribution, and termination-lag checkpointing for coding agents."
 readme = "README.md"
 license = { text = "MIT" }

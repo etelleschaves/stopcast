@@ -185,3 +185,32 @@ def parse_claude_code_jsonl(path: str | Path, *, latest_turn_only: bool = False)
             except json.JSONDecodeError:
                 continue
     return parse_claude_code_events(events, trajectory_id=p.stem, latest_turn_only=latest_turn_only)
+
+
+def iter_claude_code_turns(path: str | Path, *, min_steps: int = 4) -> list[Trajectory]:
+    """Split a multi-turn Claude Code session JSONL into individual user-turn Trajectories."""
+    p = Path(path)
+    events: list[dict[str, Any]] = []
+    with p.open("r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                events.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    if not events:
+        return []
+    starts = [
+        i for i, ev in enumerate(events) if isinstance(ev, dict) and _is_human_prompt_event(ev)
+    ]
+    if not starts:
+        starts = [0]
+    out: list[Trajectory] = []
+    for k, s in enumerate(starts):
+        e = starts[k + 1] if k + 1 < len(starts) else len(events)
+        traj = parse_claude_code_events(events[s:e], trajectory_id=f"{p.stem[:12]}#t{k}")
+        if traj.n_steps >= min_steps:
+            out.append(traj)
+    return out

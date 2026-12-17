@@ -1,5 +1,7 @@
 # stopcast
 
+[![CI](https://github.com/etelleschaves/stopcast/actions/workflows/ci.yml/badge.svg)](https://github.com/etelleschaves/stopcast/actions/workflows/ci.yml)
+
 Selection-safe early stopping; identification of the step to roll back to; and non-destructive checkpoints, all for coding agents.
 
 At some point most runs will start heading off in an unproductive direction. It may then be many, perhaps dozens, of steps and corresponding edits and tests until some maximum number of steps is reached. Conversely, many runs will continue to make further edits, and test, well after making an edit which passes all tests, and some percentage of these will then fail one or more tests. So there is wastage of compute at both extremes of a run.
@@ -30,9 +32,22 @@ There are two obvious observations about the raw data. Almost all resolved runs 
 | **Stopcast LightGBM Conformal** | **0.05** | **5.63%** | **19.1%** | **7.5%** | **8.1%** | **5.5%** | **48.07%** |
 | **Stopcast LightGBM Conformal** | **0.10** | **11.37%** | **30.0%** | **13.6%** | **14.9%** | **10.8%** | **45.15%** |
 
-As you might expect, stopping when some criterion first exceeds its 95th percentile over all steps gives too many false positives, `15.73%` instead of `5%`. A variety of ad-hoc criteria to terminate loops all result in unacceptable numbers of true positives being aborted: `35.12%` for OpenHands, `59.60%` for SWE-smith. The selection-safe procedure aborts `6.1` times as many tokens of failed runs as imposing a comparable fixed maximum number of steps. LightGBM gives only slightly better performance than logistic regression (`8.13%` vs `7.14%` of tokens of failed runs aborted), suggesting most of the benefit is from the set of features and the procedure itself, not from depth of trees. A compact zero-pickle JSON export of the calibrated logistic model ships in `artifacts/stopcast_default_conformal.json`.
+As you might expect, stopping when some criterion first exceeds its 95th percentile over all steps gives too many false positives, `15.73%` instead of `5%`. A variety of ad-hoc criteria to terminate loops all result in unacceptable numbers of true positives being aborted: `35.12%` for OpenHands, `59.60%` for SWE-smith. The selection-safe procedure aborts `6.1` times as many tokens of failed runs as imposing a comparable fixed maximum number of steps. LightGBM gives only slightly better performance than logistic regression (`8.13%` vs `7.14%` of tokens of failed runs aborted), suggesting most of the benefit is from the set of features and the procedure itself, not from depth of trees. A compact zero-pickle JSON export of the calibrated logistic model ships bundled in the package (`artifacts/stopcast_default_conformal.json`).
 
-### 2. Positive Stopping vs. Live Git Checkpointing
+### 2. Repo-Clustered (Inverse-Size Weighted) Conformal Calibration
+
+| Calibration Method (`LightGBM`) | Target $\alpha$ | Threshold | Micro Trajectory FAR | Macro Per-Repo FAR | Failed Tokens Saved |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pooled Conformal | 0.02 | 0.8515 | 1.93% | 2.89% | 3.52% |
+| **Repo-Clustered Weighted Conformal** | **0.02** | **0.8610** | **1.43%** | **1.95%** | **2.64%** |
+| Pooled Conformal | 0.05 | 0.8104 | 5.63% | 6.34% | 8.13% |
+| **Repo-Clustered Weighted Conformal** | **0.05** | **0.8187** | **4.57%** | **5.38%** | **7.16%** |
+| Pooled Conformal | 0.10 | 0.7651 | 11.37% | 11.93% | 14.85% |
+| **Repo-Clustered Weighted Conformal** | **0.10** | **0.7707** | **10.68%** | **11.39%** | **14.06%** |
+
+As there can be very many issues per repository in SWE-rebench, giving equal weight to each trajectory when calculating the calibration quantile would give undue influence to large repositories. If instead we weight each trajectory by `1` over the number of issues in the relevant repository, that is, so each repository has total weight `1`, we see improved coverage for all `3` desired levels of `alpha` on unseen repositories. In particular the macro false-abort rate over all repositories is `1.95%` rather than `2.89%` for `alpha=0.02`, and the micro false-abort rate is `4.57%` instead of `5.63%` for `alpha=0.05`, while still avoiding `7.16%` of tokens which would otherwise be used in a failed run.
+
+### 3. Positive Stopping vs. Live Git Checkpointing
 
 | Policy | Target $\alpha$ | Premature-Lock Rate | Valid Locks | Post-Edit Lag Steps Saved | Post-Edit Lag Tokens Saved |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -42,7 +57,7 @@ As you might expect, stopping when some criterion first exceeds its 95th percent
 
 To assess performance stopping successful runs, we count any lock prior to the last edit to source code (or on a failed run) as premature. Bounding premature locks at `5%` allows stopping only `3.3%` of steps following the last edit. It would be unsafe to assume that because all tests currently pass there are no further tests that may fail, so when monitoring live runs we instead take a checkpoint. If further edits are desirable there is no harm done; if the run subsequently fails one or more tests we can restore.
 
-### 3. Cross-Harness Distribution Shift (`OpenHands / Qwen3` → `SWE-agent / Claude & GPT-4o`)
+### 4. Cross-Harness Distribution Shift (`OpenHands / Qwen3` → `SWE-agent / Claude & GPT-4o`)
 
 ![Cross-Harness Distribution Shift](artifacts/ood_shift_recovery.svg)
 
@@ -63,13 +78,11 @@ For any strictly causal step score $s_t(X_{0:t})$, stopping at the first step $t
 
 $$M_i = \max_{t \ge t_{\min},\; t < T_i} s_t(X_{i, 0:t}) > q.$$
 
-Calibrating $\hat{q}_\alpha$ as the finite-sample conformal quantile of $\{M_i\}$ over the $n_1$ resolved calibration runs:
+Calibrating $\hat{q}_\alpha$ as the finite-sample conformal quantile of $\{M_i\}$ over the $n_1$ resolved calibration runs (either unweighted or inverse-repo-size weighted with $w_i = 1/n_r$ and unit mass at $+\infty$):
 
 $$\hat{q}_\alpha = \text{Quantile}\!\left(\{M_i : Y_i = 1\} \cup \{+\infty\},\; \frac{\lceil (1 - \alpha)(n_1 + 1) \rceil}{n_1 + 1}\right)$$
 
 controls $\mathbb{P}(\text{False Abort} \mid Y_{\text{new}} = 1) \le \alpha$ in finite samples under exchangeability. On an abort at step $\tau$, rollback attribution reports the latest safe prefix $t_{\text{safe}} = \max\{t < \tau : s_t \le \hat{q}_{\text{safe}}\}$ and the sharpest hazard jump $\arg\max_{t_{\text{safe}} < t \le \tau}(s_t - s_{t-1})$.
-
-Runs within each repo in the `20%` unseen repos test set will not generally be exchangeable with runs from other repos. The observed rate of `5.63%` true positives aborted is thus consistent with the nominal `5%` level.
 
 ---
 
@@ -78,23 +91,38 @@ Runs within each repo in the `20%` unseen repos test set will not generally be e
 Requires Python `3.11+` and `uv` (or `pip`).
 
 ```bash
+# Install globally as a CLI tool (ships with the zero-pickle default conformal model)
+uv tool install git+https://github.com/etelleschaves/stopcast.git
+
+# Or clone for development / running benchmarks
 git clone https://github.com/etelleschaves/stopcast.git
 cd stopcast
 uv sync --extra dev
 ```
 
-### Live Monitoring & Post-Mortem Analysis
+### Live Monitoring, Recalibration, Swarm Mode & Claude Code Hook
+
+Since you will typically want to code somewhat differently when using `stopcast` compared to running through an SWE benchmark, `stopcast recalibrate` will re-estimate an appropriate value of the sole conformal parameter based on your past runs under Antigravity or Claude Code, writing this to `~/.stopcast/`, and leaving the underlying model weights unchanged. If you wish to run several agents simultaneously against one or more repositories, `stopcast swarm` will watch all corresponding log files and associated Git worktrees, and report if any pair of agents attempt to modify a common file. If using Claude Code you may wish to call `stopcast hook-claude` from within `PostToolUse`, to make a non-destructive checkpoint if tests pass, and report any conformal-based cautions.
 
 ```bash
-# Watch active Antigravity session and snapshot your Git repo on green tests
-uv run stopcast watch --latest-antigravity --repo /path/to/your/repo
+# 1. Recalibrate the 1-parameter threshold to your own Antigravity or Claude Code history
+stopcast recalibrate --antigravity --alpha 0.05
+stopcast recalibrate --claude --alpha 0.05
 
-# Watch active Claude Code session
-uv run stopcast watch --latest-claude --repo /path/to/your/repo
+# 2. Watch your active session and snapshot your Git repo on green tests
+stopcast watch --latest-antigravity --repo /path/to/your/repo
+stopcast watch --latest-claude --repo /path/to/your/repo
 
-# Analyze any Antigravity, Claude Code, or OpenHands transcript
-uv run stopcast analyze --latest-antigravity --latest-turn
-uv run stopcast analyze path/to/transcript.jsonl --json
+# 3. Monitor multiple parallel sessions & linked Git worktrees for file-edit collisions
+stopcast swarm --antigravity-recent 4 --worktrees /path/to/your/repo
+stopcast swarm --claude-recent 4 --once
+
+# 4. Print a ready-to-paste ~/.claude/settings.json PostToolUse hook
+stopcast print-claude-hook
+
+# 5. Post-mortem analysis of any transcript
+stopcast analyze --latest-antigravity --latest-turn
+stopcast analyze path/to/transcript.jsonl --json
 ```
 
 ### Non-Destructive Git Checkpoints
@@ -102,9 +130,9 @@ uv run stopcast analyze path/to/transcript.jsonl --json
 Checkpoints are made via a separate Git index file, and include all tracked and untracked files, leaving all usual Git state unchanged.
 
 ```bash
-uv run stopcast checkpoints /path/to/your/repo
-uv run stopcast restore <sha> --repo /path/to/your/repo          # dry-run diff stat
-uv run stopcast restore <sha> --repo /path/to/your/repo --apply  # restore files
+stopcast checkpoints /path/to/your/repo
+stopcast restore <sha> --repo /path/to/your/repo          # dry-run diff stat
+stopcast restore <sha> --repo /path/to/your/repo --apply  # restore files
 ```
 
 ### Reproducing the Benchmark
@@ -133,11 +161,13 @@ src/stopcast/
 ├── schema.py          # Normalized causal TrajectoryStep / Trajectory dataclasses
 ├── parsers/           # OpenHands, SWE-agent, Antigravity, Claude Code + auto-detect
 ├── features.py        # 48 strictly causal O(1) prefix features
-├── conformal.py       # Selection-safe two-sided calibrators, rollback attribution, online ACI
+├── conformal.py       # Selection-safe & repo-clustered weighted calibrators, rollback, online ACI
 ├── model.py           # LightGBM + LogReg training & zero-pickle JSON export
 ├── baselines.py       # Fixed step cap, heuristic loop-killer, naive per-step peeking baseline
 ├── benchmark.py       # Repo-grouped unseen-repo & cross-harness OOD evaluation
 ├── checkpoint.py      # Non-destructive isolated-index Git snapshot & restore
+├── hooks.py           # Claude Code PostToolUse hook handler & settings generator
+├── swarm.py           # Multi-session & linked Git worktree collision monitor
 ├── watcher.py         # Live JSONL tailer and Rich terminal panel
 ├── plots.py           # Zero-dependency SVG frontier charts
 └── cli.py             # Typer CLI entrypoints

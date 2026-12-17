@@ -209,8 +209,47 @@ def parse_antigravity_jsonl(path: str | Path, *, latest_turn_only: bool = False)
                 events.append(json.loads(line))
             except json.JSONDecodeError:
                 continue
+    conv_id = (
+        p.parents[2].name
+        if len(p.parents) >= 3 and p.parents[1].name == ".system_generated"
+        else p.stem
+    )
     return parse_antigravity_events(
         events,
-        trajectory_id=p.parent.parent.name or p.stem,
+        trajectory_id=conv_id,
         latest_turn_only=latest_turn_only,
     )
+
+
+def iter_antigravity_turns(path: str | Path, *, min_steps: int = 4) -> list[Trajectory]:
+    """Split a multi-turn Antigravity transcript.jsonl into individual user-turn Trajectories."""
+    p = Path(path)
+    events: list[dict[str, Any]] = []
+    with p.open("r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                events.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    if not events:
+        return []
+    conv_id = (
+        p.parents[2].name
+        if len(p.parents) >= 3 and p.parents[1].name == ".system_generated"
+        else p.stem
+    )
+    starts = [
+        i for i, ev in enumerate(events) if isinstance(ev, dict) and ev.get("type") == "USER_INPUT"
+    ]
+    if not starts:
+        starts = [0]
+    out: list[Trajectory] = []
+    for k, s in enumerate(starts):
+        e = starts[k + 1] if k + 1 < len(starts) else len(events)
+        traj = parse_antigravity_events(events[s:e], trajectory_id=f"{conv_id[:12]}#t{k}")
+        if traj.n_steps >= min_steps:
+            out.append(traj)
+    return out

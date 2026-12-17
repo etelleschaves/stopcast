@@ -258,6 +258,23 @@ def evaluate_abort_policy(
                 failed_saved_tokens += rem_toks
 
     far = (false_aborts / n_res) if n_res > 0 else 0.0
+    # Macro-averaged per-repo false-abort rate (measures repo-level exchangeability directly)
+    repo_res_counts: dict[str, int] = {}
+    repo_fa_counts: dict[str, int] = {}
+    for i in range(n):
+        if not resolved[i]:
+            continue
+        r = corpus.repos[i]
+        repo_res_counts[r] = repo_res_counts.get(r, 0) + 1
+        st = stop_steps[i]
+        if st is not None and 0 <= st < int(corpus.n_steps[i]) - 1:
+            repo_fa_counts[r] = repo_fa_counts.get(r, 0) + 1
+    macro_repo_far = (
+        float(np.mean([repo_fa_counts.get(r, 0) / cnt for r, cnt in repo_res_counts.items()]))
+        if repo_res_counts
+        else 0.0
+    )
+
     recall_fail = (true_aborts / n_fail) if n_fail > 0 else 0.0
     orig_res_rate = n_res / max(n, 1)
     net_res_rate = (n_res - false_aborts) / max(n, 1)
@@ -267,6 +284,7 @@ def evaluate_abort_policy(
         "target_alpha": target_alpha,
         "n_trajectories": n,
         "false_abort_rate": round(far, 5),
+        "macro_repo_false_abort_rate": round(macro_repo_far, 5),
         "false_aborts": false_aborts,
         "true_abort_recall": round(recall_fail, 5),
         "true_aborts": true_aborts,
@@ -508,6 +526,31 @@ def run_full_benchmark(
         res["conformal_threshold"] = round(cal_obj.threshold, 5)
         neg_results.append(res)
 
+    # Repo-Clustered (Inverse-Repo-Size Weighted) Conformal comparison at alpha = 0.02, 0.05, 0.10
+    clustered_results: list[dict[str, Any]] = []
+    for alpha in (0.02, 0.05, 0.10):
+        pooled_obj = lgb_cal_by_alpha[alpha]
+        pooled_eval = evaluate_abort_policy(
+            test_c,
+            [pooled_obj.stop_step(p) for p in test_fail_lgb],
+            name=f"Pooled Conformal (alpha={alpha:.2f})",
+            target_alpha=alpha,
+        )
+        pooled_eval["conformal_threshold"] = round(pooled_obj.threshold, 5)
+        clustered_results.append(pooled_eval)
+
+        w_obj = ConformalAbortCalibrator(
+            alpha=alpha, min_step=min_abort_step, ema_beta=ema_beta
+        ).fit(cal_fail_lgb, cal_c.resolved, cal_groups=cal_c.repos, group_weighting="inverse_size")
+        w_eval = evaluate_abort_policy(
+            test_c,
+            [w_obj.stop_step(p) for p in test_fail_lgb],
+            name=f"Repo-Clustered Weighted Conformal (alpha={alpha:.2f})",
+            target_alpha=alpha,
+        )
+        w_eval["conformal_threshold"] = round(w_obj.threshold, 5)
+        clustered_results.append(w_eval)
+
     # 4. Evaluate Positive Stopping (Termination Lag) on Unseen Repos
     pos_results: list[dict[str, Any]] = []
     pos_results.append(
@@ -692,6 +735,7 @@ def run_full_benchmark(
             "test_unseen_repos": corpus_diagnostics(test_c, "test (20% unseen repos)"),
         },
         "unseen_repo_negative_policies": neg_results,
+        "repo_clustered_conformal_comparison": clustered_results,
         "unseen_repo_positive_policies": pos_results,
         "top_failure_features": top_features,
         "cross_harness_ood": ood_section,

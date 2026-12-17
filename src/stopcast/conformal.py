@@ -44,6 +44,37 @@ def finite_sample_conformal_quantile(scores: np.ndarray, alpha: float) -> float:
     return float(np.partition(arr, k - 1)[k - 1])
 
 
+def weighted_conformal_quantile(
+    scores: np.ndarray,
+    weights: np.ndarray,
+    alpha: float,
+    *,
+    new_point_weight: float = 1.0,
+) -> float:
+    """Compute exact finite-sample weighted conformal quantile (including +inf mass).
+
+    Used for repo-clustered / hierarchical conformal calibration (Dunn et al., 2022),
+    where each trajectory i in repo r gets weight w_i = 1 / n_r so every repository
+    contributes total weight 1.0 and the unseen test repo contributes +1.0 at +inf.
+    """
+    s = np.asarray(scores, dtype=np.float64)
+    w = np.asarray(weights, dtype=np.float64)
+    if len(s) == 0 or len(s) != len(w) or alpha <= 0.0:
+        return float("inf")
+    if alpha >= 1.0:
+        return float("-inf")
+    total_weight = float(np.sum(w)) + float(new_point_weight)
+    target = (1.0 - alpha) * total_weight
+    if float(np.sum(w)) < target:
+        return float("inf")
+    order = np.argsort(s, kind="mergesort")
+    cum_w = np.cumsum(w[order])
+    idx = int(np.searchsorted(cum_w, target, side="left"))
+    if idx >= len(order):
+        return float("inf")
+    return float(s[order[idx]])
+
+
 def smooth_ema(probs: np.ndarray, beta: float = 0.55) -> np.ndarray:
     """Strictly causal exponential moving average over step probabilities."""
     arr = np.asarray(probs, dtype=np.float64)
@@ -92,16 +123,29 @@ class ConformalAbortCalibrator:
         )
 
     def fit(
-        self, cal_fail_probs: list[np.ndarray], cal_resolved: np.ndarray
+        self,
+        cal_fail_probs: list[np.ndarray],
+        cal_resolved: np.ndarray,
+        *,
+        cal_groups: list[str] | None = None,
+        group_weighting: Literal["none", "inverse_size"] = "none",
     ) -> ConformalAbortCalibrator:
-        """Calibrate trajectory-level max score strictly on resolved calibration trajectories."""
+        """Calibrate trajectory-level max score strictly on resolved calibration trajectories.
+
+        When group_weighting="inverse_size" and cal_groups (e.g., repo names) are supplied,
+        each resolved trajectory in group r receives weight 1 / n_r so every repository has
+        unit total weight—giving exact finite-sample coverage under repo-level exchangeability.
+        """
         resolved_mask = np.asarray(cal_resolved, dtype=bool)
         max_scores: list[float] = []
         median_scores: list[float] = []
+        resolved_groups: list[str] = []
 
-        for probs, is_res in zip(cal_fail_probs, resolved_mask, strict=True):
+        for idx, (probs, is_res) in enumerate(zip(cal_fail_probs, resolved_mask, strict=True)):
             if not is_res:
                 continue
+            if cal_groups is not None:
+                resolved_groups.append(cal_groups[idx])
             scores = self.score_trajectory(probs)
             if len(scores) <= self.min_step:
                 # Never evaluated in the stopping region -> max score is -inf (never falsely aborted)
@@ -113,11 +157,21 @@ class ConformalAbortCalibrator:
 
         self.cal_max_scores = np.asarray(max_scores, dtype=np.float64)
         self.n_cal_resolved = len(self.cal_max_scores)
-        # Note: -inf entries represent short resolved trajectories that can never be aborted;
-        # keeping them in the order statistic preserves exact trajectory-level coverage!
         n = self.n_cal_resolved
         if n == 0:
             self.threshold = float("inf")
+        elif (
+            group_weighting == "inverse_size"
+            and cal_groups is not None
+            and len(resolved_groups) == n
+        ):
+            counts: dict[str, int] = {}
+            for g in resolved_groups:
+                counts[g] = counts.get(g, 0) + 1
+            weights = np.asarray([1.0 / counts[g] for g in resolved_groups], dtype=np.float64)
+            self.threshold = weighted_conformal_quantile(
+                self.cal_max_scores, weights, self.alpha, new_point_weight=1.0
+            )
         else:
             k = int(np.ceil((1.0 - self.alpha) * (n + 1)))
             if k > n:
