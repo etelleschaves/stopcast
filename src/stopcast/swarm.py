@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import math
 import subprocess
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from rich.console import Console
 from rich.live import Live
@@ -152,6 +154,52 @@ def snapshot_swarm(
     if worktree_repo is not None:
         collisions.extend(detect_worktree_collisions(worktree_repo))
     return snaps, collisions
+
+
+def swarm_snapshot_to_dict(
+    snaps: list[WorkerSnapshot],
+    collisions: list[FileCollision],
+) -> dict[str, Any]:
+    """Serialize a swarm snapshot and collision list into a clean JSON-ready dictionary."""
+    workers: list[dict[str, Any]] = []
+    for snap in snaps:
+        an = snap.analysis
+        last_d = an.decisions[-1] if an.decisions else None
+        if an.first_abort_step is not None:
+            status = "abort"
+        elif an.first_checkpoint_step is not None:
+            status = "ready"
+        else:
+            status = "healthy"
+        fail_threshold: float | None = None
+        if last_d is not None and math.isfinite(last_d.fail_threshold):
+            fail_threshold = round(float(last_d.fail_threshold), 4)
+        workers.append(
+            {
+                "worker_id": snap.worker_id,
+                "harness": snap.harness,
+                "n_steps": an.n_steps,
+                "total_est_tokens": round(float(an.total_est_tokens), 1),
+                "fail_score": round(float(last_d.fail_score), 4) if last_d else None,
+                "fail_threshold": fail_threshold,
+                "fail_p_value": round(float(last_d.fail_p_value), 4) if last_d else None,
+                "status": status,
+                "rollback_step": an.rollback_step,
+                "edited_files": sorted(snap.edited_files),
+            }
+        )
+
+    return {
+        "workers": workers,
+        "collisions": [
+            {
+                "path": c.path,
+                "workers": list(c.workers),
+                "source": c.source,
+            }
+            for c in collisions
+        ],
+    }
 
 
 def render_swarm_panel(

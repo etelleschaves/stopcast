@@ -11,6 +11,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from stopcast import __version__
 from stopcast.benchmark import run_full_benchmark
 from stopcast.checkpoint import diff_checkpoint, list_checkpoints, restore_checkpoint
 from stopcast.conformal import ConformalAbortCalibrator
@@ -26,6 +27,7 @@ from stopcast.swarm import (
     find_recent_claude_transcripts,
     render_swarm_panel,
     snapshot_swarm,
+    swarm_snapshot_to_dict,
     watch_swarm,
 )
 from stopcast.watcher import (
@@ -393,6 +395,9 @@ def swarm(
     bundle: Path | None = typer.Option(None, "--bundle", help="Conformal bundle path."),
     alpha: float | None = typer.Option(None, "--alpha", help="Override target alpha."),
     once: bool = typer.Option(False, "--once", help="Render a single snapshot and exit."),
+    as_json: bool = typer.Option(
+        False, "--json", help="Print machine-readable JSON snapshot (implies --once)."
+    ),
     poll: float = typer.Option(2.0, "--poll", help="Polling interval in seconds."),
 ) -> None:
     """Monitor multiple parallel agent sessions and detect cross-worker file collisions."""
@@ -410,12 +415,20 @@ def swarm(
             "Provide transcript paths, --antigravity-recent N, --claude-recent N, or --worktrees <repo>"
         )
 
+    if harness_hint is None and targets:
+        detected = detect_format(targets[0])
+        if detected != "unknown":
+            harness_hint = detected
+
     loaded = _load_optional_bundle(bundle, harness=harness_hint)
-    if once:
+    if once or as_json:
         snaps, cols = snapshot_swarm(
             targets, bundle=loaded, alpha_abort=alpha, worktree_repo=worktrees
         )
-        console.print(render_swarm_panel(snaps, cols))
+        if as_json:
+            console.print_json(json.dumps(swarm_snapshot_to_dict(snaps, cols)))
+        else:
+            console.print(render_swarm_panel(snaps, cols))
         return
 
     watch_swarm(
@@ -450,3 +463,9 @@ def print_claude_hook(
 ) -> None:
     """Print the ~/.claude/settings.json PostToolUse hook configuration snippet."""
     typer.echo(json.dumps(claude_hook_settings_snippet(checkpoint=checkpoint), indent=2))
+
+
+@app.command()
+def version() -> None:
+    """Print the installed stopcast version."""
+    typer.echo(f"stopcast {__version__}")

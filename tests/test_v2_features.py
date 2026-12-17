@@ -7,7 +7,9 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
+from typer.testing import CliRunner
 
+from stopcast.cli import app
 from stopcast.conformal import ConformalAbortCalibrator, weighted_conformal_quantile
 from stopcast.hooks import claude_hook_settings_snippet, handle_claude_post_tool_use
 from stopcast.model import TwoSidedStopcastBundle
@@ -16,6 +18,7 @@ from stopcast.swarm import (
     detect_transcript_collisions,
     detect_worktree_collisions,
     snapshot_swarm,
+    swarm_snapshot_to_dict,
 )
 
 
@@ -168,3 +171,78 @@ def test_swarm_transcript_and_worktree_collision_detection(tmp_path: Path) -> No
     assert wt_cols[0].source == "git-worktrees"
     assert isinstance(snaps[0], WorkerSnapshot)
     assert TwoSidedStopcastBundle is not None
+
+
+def test_swarm_snapshot_to_dict_and_cli_json(tmp_path: Path) -> None:
+    t1 = tmp_path / "w1.jsonl"
+    t2 = tmp_path / "w2.jsonl"
+    for p, sid in ((t1, "worker-alpha"), (t2, "worker-beta")):
+        rows = [
+            {
+                "sessionId": sid,
+                "type": "assistant",
+                "message": {
+                    "role": "assistant",
+                    "content": [
+                        {
+                            "type": "tool_use",
+                            "id": "u1",
+                            "name": "Edit",
+                            "input": {
+                                "file_path": "/workspace/src/shared_mod.py",
+                                "old_string": "x",
+                                "new_string": "y",
+                            },
+                        }
+                    ],
+                },
+            },
+            {
+                "sessionId": sid,
+                "type": "user",
+                "message": {
+                    "role": "user",
+                    "content": [{"type": "tool_result", "tool_use_id": "u1", "content": "ok"}],
+                },
+            },
+        ]
+        p.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+
+    snaps, cols = snapshot_swarm([t1, t2], bundle=None)
+    payload = swarm_snapshot_to_dict(snaps, cols)
+    assert len(payload["workers"]) == 2
+    assert {w["worker_id"] for w in payload["workers"]} == {"w1", "w2"}
+    for worker in payload["workers"]:
+        assert set(worker.keys()) == {
+            "worker_id",
+            "harness",
+            "n_steps",
+            "total_est_tokens",
+            "fail_score",
+            "fail_threshold",
+            "fail_p_value",
+            "status",
+            "rollback_step",
+            "edited_files",
+        }
+        assert worker["harness"] == "claude-code"
+        assert worker["status"] in {"abort", "ready", "healthy"}
+        assert worker["edited_files"] == ["src/shared_mod.py"]
+
+    assert payload["collisions"] == [
+        {
+            "path": "src/shared_mod.py",
+            "workers": ["w1", "w2"],
+            "source": "transcripts",
+        }
+    ]
+
+    runner = CliRunner()
+    result = runner.invoke(app, ["swarm", str(t1), str(t2), "--json"])
+    assert result.exit_code == 0, result.output
+    cli_data = json.loads(result.output)
+    assert {w["worker_id"] for w in cli_data["workers"]} == {"w1", "w2"}
+    assert len(cli_data["collisions"]) == 1
+    assert cli_data["collisions"][0]["path"] == "src/shared_mod.py"
+    assert cli_data["collisions"][0]["workers"] == ["w1", "w2"]
+    assert cli_data["collisions"][0]["source"] == "transcripts"

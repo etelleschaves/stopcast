@@ -19,6 +19,7 @@ Mathematical Guarantee (Selection-Safe Conformal Early Exit):
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -346,10 +347,14 @@ class OnlineACIRecalibrator:
     window_size: int = 200
     min_step: int = 8
     ema_beta: float = 0.55
+    feedback_delay: int = 0
     alpha_t: float = 0.05
     recent_resolved_max: list[float] = field(default_factory=list)
+    pending_feedback: deque[tuple[float, bool, bool]] = field(default_factory=deque)
 
     def __post_init__(self) -> None:
+        if self.feedback_delay < 0:
+            raise ValueError("feedback_delay must be >= 0")
         self.alpha_t = float(self.target_alpha)
 
     def current_threshold(self, fallback_threshold: float) -> float:
@@ -378,20 +383,23 @@ class OnlineACIRecalibrator:
             if len(hits) > 0:
                 stop_t = int(self.min_step + hits[0])
 
-        # Online update only on resolved trajectories (conditional false-abort control)
-        if resolved:
-            err_t = 1.0 if stop_t is not None else 0.0
-            self.alpha_t = float(
-                np.clip(self.alpha_t + self.gamma * (self.target_alpha - err_t), 0.0, 1.0)
-            )
-            m_i = (
-                float(np.max(scores[self.min_step :]))
-                if len(scores) > self.min_step
-                else float("-inf")
-            )
-            self.recent_resolved_max.append(m_i)
-            if len(self.recent_resolved_max) > self.window_size * 2:
-                self.recent_resolved_max = self.recent_resolved_max[-self.window_size :]
+        scores_max = (
+            float(np.max(scores[self.min_step :])) if len(scores) > self.min_step else float("-inf")
+        )
+        self.pending_feedback.append((scores_max, stop_t is not None, bool(resolved)))
+
+        # Online update only on resolved trajectories (conditional false-abort control),
+        # deferred by feedback_delay observations when feedback_delay > 0.
+        if len(self.pending_feedback) > self.feedback_delay:
+            obs_max, was_aborted, obs_resolved = self.pending_feedback.popleft()
+            if obs_resolved:
+                err_t = 1.0 if was_aborted else 0.0
+                self.alpha_t = float(
+                    np.clip(self.alpha_t + self.gamma * (self.target_alpha - err_t), 0.0, 1.0)
+                )
+                self.recent_resolved_max.append(obs_max)
+                if len(self.recent_resolved_max) > self.window_size * 2:
+                    self.recent_resolved_max = self.recent_resolved_max[-self.window_size :]
 
         return stop_t, thresh
 

@@ -88,6 +88,62 @@ def test_online_aci_adapts_under_shift() -> None:
     assert late_far <= 0.12
 
 
+def test_online_aci_delayed_feedback() -> None:
+    rng = np.random.default_rng(1234)
+    trajs = [rng.uniform(0.3, 0.85, size=20) for _ in range(300)]
+
+    # feedback_delay=0 matches default immediate updates step-for-step
+    aci_default = OnlineACIRecalibrator(
+        target_alpha=0.05, gamma=0.03, window_size=100, min_step=4, ema_beta=1.0
+    )
+    aci_zero = OnlineACIRecalibrator(
+        target_alpha=0.05,
+        gamma=0.03,
+        window_size=100,
+        min_step=4,
+        ema_beta=1.0,
+        feedback_delay=0,
+    )
+    immediate_alphas: list[float] = []
+    for p in trajs:
+        res_default = aci_default.evaluate_and_update(p, resolved=True, fallback_threshold=0.50)
+        res_zero = aci_zero.evaluate_and_update(p, resolved=True, fallback_threshold=0.50)
+        assert res_zero == res_default
+        assert aci_zero.alpha_t == aci_default.alpha_t
+        immediate_alphas.append(aci_zero.alpha_t)
+    assert aci_zero.recent_resolved_max == aci_default.recent_resolved_max
+    # First run already updated alpha_t immediately
+    assert immediate_alphas[0] != aci_zero.target_alpha
+
+    # feedback_delay=10 defers updates by 10 runs while still adapting alpha_t
+    delay = 10
+    aci_delayed = OnlineACIRecalibrator(
+        target_alpha=0.05,
+        gamma=0.03,
+        window_size=100,
+        min_step=4,
+        ema_beta=1.0,
+        feedback_delay=delay,
+    )
+    delayed_errors: list[int] = []
+    for i, p in enumerate(trajs):
+        st, _ = aci_delayed.evaluate_and_update(p, resolved=True, fallback_threshold=0.50)
+        delayed_errors.append(1 if st is not None else 0)
+        if i < delay:
+            # No feedback has matured yet
+            assert aci_delayed.alpha_t == aci_delayed.target_alpha
+            assert len(aci_delayed.recent_resolved_max) == 0
+        elif i == delay:
+            # Exactly 1 observation (from run 0) has now been applied
+            assert len(aci_delayed.recent_resolved_max) == 1
+            assert np.isclose(aci_delayed.alpha_t, immediate_alphas[0])
+
+    # After adaptation under shift, late-window false-abort rate is still controlled
+    assert aci_delayed.alpha_t != aci_delayed.target_alpha
+    late_far = float(np.mean(delayed_errors[-150:]))
+    assert late_far <= 0.15
+
+
 def test_json_conformal_bundle_roundtrip_parity(tmp_path) -> None:
     from stopcast.features import FEATURE_NAMES
     from stopcast.model import (
